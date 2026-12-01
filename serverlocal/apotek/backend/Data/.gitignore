@@ -1,0 +1,10 @@
+# Data operasional runtime lokal (tidak disatukan dengan template instalasi baru)
+local_state.json
+local_state.json.tmp
+local_state.json.corrupt.*
+local_state_before_sync_fix.json
+*.sync-bak
+
+# Pertahankan template bersih untuk clone baru dari GitHub
+!local_state.seed.json
+!.gitignore

@@ -1,0 +1,184 @@
+{
+  "OutletId": "apotek",
+  "OutletName": "Apotek",
+  "ActivationCode": "KLN-APT3-A9",
+  "MasterVersion": 1,
+  "IsOnline": true,
+  "SimulatedOffline": false,
+  "CloudReachable": false,
+  "LastConnectionCheckAt": null,
+  "LastConnectionError": null,
+  "LastSyncAt": null,
+  "LastPullAt": null,
+  "LastSyncError": null,
+  "TodaySalesMillions": 0,
+  "Users": [
+    {
+      "Id": "USR-APT-01",
+      "Name": "Sari Lestari",
+      "Username": "sari",
+      "Role": "Apoteker Penanggung Jawab (Semua Akses)",
+      "Outlet": "Apotek",
+      "Status": "Aktif",
+      "SyncStatus": "Tersinkron",
+      "Password": "123456",
+      "StrSip": "STRA-9912011"
+    },
+    {
+      "Id": "USR-APT-02",
+      "Name": "Dina Kasir",
+      "Username": "dina",
+      "Role": "Kasir POS Apotek",
+      "Outlet": "Apotek",
+      "Status": "Aktif",
+      "SyncStatus": "Tersinkron",
+      "Password": "123456",
+      "StrSip": "-"
+    },
+    {
+      "Id": "USR-APT-03",
+      "Name": "Raka Gudang",
+      "Username": "raka",
+      "Role": "Petugas Gudang & Stok Obat",
+      "Outlet": "Apotek",
+      "Status": "Aktif",
+      "SyncStatus": "Tersinkron",
+      "Password": "123456",
+      "StrSip": "-"
+    }
+  ],
+  "AccessRequests": [],
+  "Categories": [
+    {
+      "Id": "CAT-01",
+      "Name": "Antibiotik",
+      "Description": "Obat antibakteri (Resep Dokter)",
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    },
+    {
+      "Id": "CAT-02",
+      "Name": "Analgesik & Antipiretik",
+      "Description": "Pereda nyeri dan penurun demam",
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    },
+    {
+      "Id": "CAT-03",
+      "Name": "Vitamin & Suplemen",
+      "Description": "Obat bebas (OTC) & suplemen",
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    },
+    {
+      "Id": "CAT-04",
+      "Name": "Narkotika & Psikotropika",
+      "Description": "Obat golongan khusus (Wajib SIPNAP)",
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    }
+  ],
+  "Drugs": [
+    {
+      "Code": "KFA-93001",
+      "Name": "Amoxicillin 500mg Kaplet",
+      "CategoryId": "CAT-01",
+      "CategoryName": "Antibiotik",
+      "Unit": "Tablet",
+      "DosageForm": "Kaplet",
+      "BuyPriceRp": 950,
+      "SellPriceRp": 1500,
+      "MinStock": 100,
+      "IsNarcotic": false,
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    },
+    {
+      "Code": "KFA-93002",
+      "Name": "Paracetamol 500mg Tablet",
+      "CategoryId": "CAT-02",
+      "CategoryName": "Analgesik & Antipiretik",
+      "Unit": "Tablet",
+      "DosageForm": "Tablet",
+      "BuyPriceRp": 400,
+      "SellPriceRp": 800,
+      "MinStock": 200,
+      "IsNarcotic": false,
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    },
+    {
+      "Code": "KFA-93003",
+      "Name": "Cefixime 100mg Kapsul",
+      "CategoryId": "CAT-01",
+      "CategoryName": "Antibiotik",
+      "Unit": "Kapsul",
+      "DosageForm": "Kapsul",
+      "BuyPriceRp": 2800,
+      "SellPriceRp": 4200,
+      "MinStock": 50,
+      "IsNarcotic": false,
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    },
+    {
+      "Code": "KFA-93004",
+      "Name": "Vitamin C 500mg Strip",
+      "CategoryId": "CAT-03",
+      "CategoryName": "Vitamin & Suplemen",
+      "Unit": "Strip",
+      "DosageForm": "Tablet",
+      "BuyPriceRp": 4500,
+      "SellPriceRp": 6500,
+      "MinStock": 40,
+      "IsNarcotic": false,
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    },
+    {
+      "Code": "KFA-93009",
+      "Name": "Codeine 10mg Tablet",
+      "CategoryId": "CAT-04",
+      "CategoryName": "Narkotika & Psikotropika",
+      "Unit": "Tablet",
+      "DosageForm": "Tablet",
+      "BuyPriceRp": 3500,
+      "SellPriceRp": 5500,
+      "MinStock": 20,
+      "IsNarcotic": true,
+      "IsActive": true,
+      "CreatedAt": "2026-01-01"
+    }
+  ],
+  "Batches": [],
+  "StockMovements": [],
+  "Sales": [],
+  "SaleReturns": [],
+  "CashierClosings": [],
+  "ShiftConfigs": [
+    {
+      "ShiftType": "Pagi",
+      "StartTime": "07:00",
+      "EndTime": "14:00"
+    },
+    {
+      "ShiftType": "Siang",
+      "StartTime": "14:00",
+      "EndTime": "21:00"
+    },
+    {
+      "ShiftType": "Malam",
+      "StartTime": "21:00",
+      "EndTime": "07:00"
+    }
+  ],
+  "Shifts": [],
+  "Prescriptions": [],
+  "NarcoticRegisters": [],
+  "StockOpnames": [],
+  "DamagedExpired": [],
+  "CentralStockRequests": [],
+  "AppliedTransferIds": [],
+  "SyncOutbox": [],
+  "SyncLogs": []
+}
