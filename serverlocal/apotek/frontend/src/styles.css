@@ -954,3 +954,55 @@ summary:focus-visible {
 body.dark .inline-form-panel {
   background: #0f172a;
 }
+
+/* Thermal Receipt Styles (58mm & 80mm) */
+.receipt-sheet {
+  background: #fff;
+  color: #111;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 12px;
+  margin: 10px auto;
+  border: 1px dashed #999;
+}
+.receipt-58 {
+  width: 58mm;
+  font-size: 11px;
+}
+.receipt-80 {
+  width: 80mm;
+  font-size: 12px;
+}
+.receipt-center {
+  text-align: center;
+}
+.receipt-hr {
+  border-top: 1px dashed #333;
+  margin: 6px 0;
+}
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+@media print {
+  body.printing-receipt * {
+    visibility: hidden !important;
+  }
+  body.printing-receipt .receipt-print-area,
+  body.printing-receipt .receipt-print-area * {
+    visibility: visible !important;
+  }
+  body.printing-receipt .receipt-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border: none !important;
+    margin: 0 !important;
+  }
+  body.printing-receipt .no-print {
+    display: none !important;
+  }
+}

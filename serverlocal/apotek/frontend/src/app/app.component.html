@@ -27,6 +27,9 @@
         <select class="ib" [ngModel]="activeRole" (ngModelChange)="onRoleChange($event)">
           @for (r of availableRoles; track r) { <option [value]="r">Role: {{ r }}</option> }
         </select>
+        <span class="pill" [ngClass]="activeShift ? 'ok' : 'warn'">
+          {{ activeShift ? ('Shift ' + activeShift.shiftType + ' · ' + activeShift.cashierName) : 'Shift Belum Dibuka' }}
+        </span>
         <span class="pill" [ngClass]="connStatus">{{ connText }}</span>
         <button class="ib" type="button" (click)="printPage()">Cetak</button>
         <button class="ib" type="button" (click)="toggleOnlineMode()">{{ isOnline ? 'Simulasi Offline' : 'Online & Sync' }}</button>
@@ -35,76 +38,1160 @@
     </header>
 
     <div class="wrap">
+      @if (loading) {
+        <div class="panel" style="margin-bottom:12px"><span class="pill info">Memuat data Apotek...</span></div>
+      }
+      @if (errorBanner) {
+        <div class="panel" style="margin-bottom:12px;border-color:var(--bad);background:var(--badbg)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+            <span style="color:var(--bad);font-weight:600">{{ errorBanner }}</span>
+            <button class="ib btn-sm" type="button" (click)="errorBanner = ''">Tutup</button>
+          </div>
+        </div>
+      }
+
+      <!-- 1. DASHBOARD OUTLET -->
       @if (selectedGroup === 'Dashboard Outlet') {
-        <div class="stats">@for (s of stats; track s.label) { <div class="stat"><span>{{ s.label }}</span><b>{{ s.value }}</b></div> }</div>
-        <div class="panel">
-          <h2>Antrean Sinkronisasi Cloud VPS <span class="sp"></span><button class="btn btn-sm" type="button" (click)="syncNow()">Kirim Sekarang ({{ pendingOutbox.length }})</button></h2>
-          <div class="tw">
-            <table>
-              <thead><tr><th>ID</th><th>Jam</th><th>Modul</th><th>Ringkasan</th><th>Status</th></tr></thead>
-              <tbody>@for (s of paged(syncOutbox); track s.id) { <tr><td><code>{{ s.id }}</code></td><td>{{ s.createdAt }}</td><td>{{ s.entityType }}</td><td class="wrap-cell">{{ s.summary }}</td><td><span class="pill" [ngClass]="s.status === 'Tersinkron' ? 'ok' : 'warn'">{{ s.status }}</span></td></tr> }</tbody>
-            </table>
+        @if (selectedPage === 'Status Koneksi') {
+          <div class="panel">
+            <h2>Status Koneksi &amp; Integrasi Apotek</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Layanan</th><th>Status</th><th>Keterangan</th></tr></thead>
+                <tbody>
+                  @for (c of (dashboardInfo?.connections || []); track c.name) {
+                    <tr><td><b>{{ c.name }}</b></td><td><span class="pill" [ngClass]="c.status">{{ c.status === 'ok' ? 'Aktif' : 'Perhatian' }}</span></td><td>{{ c.label }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="hint-text" style="margin-top:10px">{{ dashboardInfo?.offlineMessage }}</p>
           </div>
-          <app-table-pager [total]="filtered(syncOutbox).length" [(page)]="page" [(pageSize)]="pageSize" />
-        </div>
-      } @else if (selectedPage === 'Narkotika/Psikotropika') {
-        @if (drawerMode === 'narcotic') {
-          <app-apotek-narcotic-form [model]="narcForm" (submitted)="submitNarcotic()" (cancelled)="drawerMode = null" />
+        } @else if (selectedPage === 'Antrean Sinkronisasi') {
+          <div class="panel">
+            <h2>Antrean Sinkronisasi Cloud VPS <span class="sp"></span><button class="btn btn-sm" type="button" (click)="syncNow()">Kirim Sekarang ({{ pendingOutbox.length }})</button></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Jam</th><th>Modul</th><th>Ringkasan</th><th>Status</th></tr></thead>
+                <tbody>@for (s of paged(syncOutbox); track s.id) { <tr><td><code>{{ s.id }}</code></td><td>{{ s.createdAt }}</td><td>{{ s.entityType }}</td><td class="wrap-cell">{{ s.summary }}</td><td><span class="pill" [ngClass]="s.status === 'Tersinkron' ? 'ok' : 'warn'">{{ s.status }}</span></td></tr> }</tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(syncOutbox).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else {
+          <div class="stats">@for (s of stats; track s.label) { <div class="stat"><span>{{ s.label }}</span><b>{{ s.value }}</b></div> }</div>
+          <div class="stats" style="margin-top:10px">
+            <div class="stat"><span>Stok di bawah minimum</span><b>{{ dashboardInfo?.lowStockCount ?? 0 }} item</b></div>
+            <div class="stat"><span>Resep menunggu layanan</span><b>{{ dashboardInfo?.pendingPrescriptions ?? 0 }} resep</b></div>
+          </div>
+          <div class="panel">
+            <h2>Antrean Sinkronisasi Cloud VPS <span class="sp"></span><button class="btn btn-sm" type="button" (click)="syncNow()">Kirim Sekarang ({{ pendingOutbox.length }})</button></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Jam</th><th>Modul</th><th>Ringkasan</th><th>Status</th></tr></thead>
+                <tbody>@for (s of paged(syncOutbox); track s.id) { <tr><td><code>{{ s.id }}</code></td><td>{{ s.createdAt }}</td><td>{{ s.entityType }}</td><td class="wrap-cell">{{ s.summary }}</td><td><span class="pill" [ngClass]="s.status === 'Tersinkron' ? 'ok' : 'warn'">{{ s.status }}</span></td></tr> }</tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(syncOutbox).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
         }
-        <div class="panel">
-          <h2>Register Khusus Narkotika &amp; Psikotropika (SIPNAP) <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari pasien / obat..." /><button class="btn btn-sm" type="button" (click)="drawerMode = 'narcotic'">+ Catat Pengeluaran</button></h2>
-          <div class="tw">
-            <table>
-              <thead><tr><th>ID</th><th>Tanggal</th><th>Nama Obat</th><th>Pasien &amp; Alamat</th><th>Dokter</th><th class="num">Keluar</th><th class="num">Sisa Stok</th><th>Apoteker</th></tr></thead>
-              <tbody>@for (n of paged(narcoticRegisters); track n.regId) { <tr><td><code>{{ n.regId }}</code></td><td>{{ n.date }}</td><td><b>{{ n.drugName }}</b></td><td class="wrap-cell">{{ n.patientName }} — {{ n.patientAddress }}</td><td>{{ n.doctorName }}</td><td class="num">{{ n.qtyOut }}</td><td class="num"><b>{{ n.remainingStock }}</b></td><td>{{ n.pharmacist }}</td></tr> }</tbody>
-            </table>
+      }
+
+      <!-- 2. PENJUALAN -->
+      @else if (selectedGroup === 'Penjualan') {
+        @if (selectedPage === 'Resep') {
+          <div class="panel">
+            <h2>Buat / Simulasikan Resep Dokter Masuk (Multi-Obat)</h2>
+            <div class="form">
+              <label>Nama Pasien <input [(ngModel)]="rxForm.patientName" placeholder="Nama pasien" /></label>
+              <label>No. RM <input [(ngModel)]="rxForm.rmNumber" /></label>
+              <label>Dokter <input [(ngModel)]="rxForm.doctorName" /></label>
+              <label>Poli <input [(ngModel)]="rxForm.poliName" /></label>
+              <label>Jaminan <select [(ngModel)]="rxForm.payerType"><option value="Umum">Umum</option><option value="BPJS PRB">BPJS PRB</option></select></label>
+            </div>
+            <hr style="border:none;border-top:1px solid var(--bd);margin:12px 0" />
+            <h3 style="margin:0 0 8px 0;font-size:14px">{{ editingRxItemIndex >= 0 ? 'Edit Obat dalam Resep' : 'Tambah Obat ke Resep' }}</h3>
+            <div class="form">
+              <label>Obat
+                <select [(ngModel)]="rxItemForm.kfaCode" (ngModelChange)="onRxDrugChange()">
+                  @for (d of drugs; track d.code) { <option [value]="d.code">{{ d.name }} (Stok: {{ d.totalStock ?? 0 }})</option> }
+                </select>
+              </label>
+              <label>Dosis <input [(ngModel)]="rxItemForm.dosage" placeholder="Contoh: 500 mg" /></label>
+              <label>Aturan Pakai / Frekuensi <input [(ngModel)]="rxItemForm.frequency" placeholder="3x1 sesudah makan" /></label>
+              <label>Jumlah <input type="number" min="1" [(ngModel)]="rxItemForm.qty" /></label>
+              <label>Satuan <input [(ngModel)]="rxItemForm.unit" placeholder="Tablet / Kapsul / Botol" /></label>
+              <label>Catatan / Instruksi <input [(ngModel)]="rxItemForm.notes" placeholder="Opsional (mis. habiskan)" /></label>
+            </div>
+            <div class="inline-form-actions">
+              <button class="ib btn-sm" type="button" (click)="addRxItem()">
+                {{ editingRxItemIndex >= 0 ? 'Simpan Perubahan Obat' : '+ Tambah Obat' }}
+              </button>
+              @if (editingRxItemIndex >= 0) {
+                <button class="ib btn-sm" type="button" (click)="editingRxItemIndex = -1; resetRxItemForm()">Batal Edit</button>
+              }
+            </div>
+
+            @if (rxCartItems.length > 0) {
+              <div class="tw" style="margin-top:12px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>No</th><th>Nama Obat</th><th>Dosis</th><th>Aturan Pakai</th><th class="num">Qty</th><th>Satuan</th><th class="num">Harga</th><th class="num">Subtotal</th><th>Catatan</th><th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (it of rxCartItems; track $index) {
+                      <tr>
+                        <td>{{ $index + 1 }}</td>
+                        <td><b>{{ it.drugName }}</b><br/><small><code>{{ it.kfaCode }}</code></small></td>
+                        <td>{{ it.dosage || '-' }}</td>
+                        <td>{{ it.frequency || it.signa }}</td>
+                        <td class="num">{{ it.qty }}</td>
+                        <td>{{ it.unit }}</td>
+                        <td class="num">Rp {{ it.unitPriceRp | number:'1.0-0' }}</td>
+                        <td class="num"><b>Rp {{ (it.qty * it.unitPriceRp) | number:'1.0-0' }}</b></td>
+                        <td class="wrap-cell">{{ it.notes || '-' }}</td>
+                        <td style="white-space:nowrap">
+                          <button class="ib btn-sm" type="button" (click)="editRxItem($index)">Edit</button>
+                          <button class="ib btn-sm" type="button" (click)="removeRxItem($index)">Hapus</button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+                <span>Total: <b>{{ rxCartItems.length }} obat</b> · Estimasi Total Harga: <b>Rp {{ rxCartTotal | number:'1.0-0' }}</b></span>
+                <button class="btn btn-sm" type="button" [disabled]="submitting || !rxForm.patientName.trim()" (click)="submitNewPrescription()">+ Terima Resep Dokter ({{ rxCartItems.length }} Obat)</button>
+              </div>
+            } @else {
+              <p class="hint-text" style="margin-top:10px">Belum ada obat ditambahkan. Pilih obat lalu klik <b>+ Tambah Obat</b>.</p>
+            }
           </div>
-          <app-table-pager [total]="filtered(narcoticRegisters).length" [(page)]="page" [(pageSize)]="pageSize" />
-        </div>
-      } @else if (selectedGroup === 'Penjualan' || selectedGroup === 'Kasir' || selectedGroup === 'Pelayanan Farmasi' || selectedGroup === 'Laporan Apotek') {
-        @if (drawerMode === 'sale') {
-          <app-apotek-sale-form [model]="saleForm" (submitted)="submitSale()" (cancelled)="drawerMode = null" />
+          <div class="panel">
+            <h2>Antrean Resep Dokter <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari resep / pasien..." /></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>No. Resep</th><th>Waktu</th><th>Pasien</th><th>Dokter</th><th>Jaminan</th><th>Daftar Obat &amp; Aturan Pakai</th><th class="num">Total</th><th>Status Farmasi</th><th>Pembayaran</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  @for (rx of paged(prescriptions); track rx.rxNo) {
+                    <tr>
+                      <td><code>{{ rx.rxNo }}</code></td><td>{{ rx.createdAt }}</td><td><b>{{ rx.patientName }}</b> ({{ rx.rmNumber }})</td><td>{{ rx.doctorName }}</td><td>{{ rx.payerType }}</td>
+                      <td class="wrap-cell">
+                        @for (it of rx.items; track it.kfaCode + $index) {
+                          <div style="margin-bottom:3px">
+                            <b>{{ it.drugName }}</b>
+                            @if (it.dosage) { <span>({{ it.dosage }})</span> }
+                            · {{ it.qty }} {{ it.unit || 'Tablet' }} · <i>{{ it.frequency || it.signa }}</i>
+                            @if (it.notes) { <div><small>Catatan: {{ it.notes }}</small></div> }
+                            @if (it.dispenseStatus && it.dispenseStatus !== 'Menunggu') {
+                              <span class="pill" [ngClass]="it.dispenseStatus === 'Diserahkan' ? 'ok' : (it.dispenseStatus === 'Sebagian' ? 'warn' : 'bad')" style="margin-left:4px;font-size:11px">
+                                {{ it.dispenseStatus }} ({{ it.dispensedQty ?? 0 }}/{{ it.qty }})
+                              </span>
+                            }
+                          </div>
+                        }
+                      </td>
+                      <td class="num"><b>Rp {{ (rx.totalRp ?? 0) | number:'1.0-0' }}</b></td>
+                      <td><span class="pill" [ngClass]="rx.status === 'Diserahkan' ? 'ok' : (rx.status === 'Diserahkan Sebagian' ? 'warn' : 'info')">{{ rx.status }}</span></td>
+                      <td>
+                        <span class="pill" [ngClass]="rx.paymentStatus === 'Lunas' ? 'ok' : 'bad'">{{ rx.paymentStatus || 'Belum Dibayar' }}</span>
+                        @if (rx.trxNo) { <div><code>{{ rx.trxNo }}</code></div> }
+                      </td>
+                      <td style="white-space:nowrap">
+                        @if (rx.paymentStatus !== 'Lunas') {
+                          <button class="btn btn-sm" type="button" (click)="openPrescriptionPayment(rx)">Bayar di Kasir</button>
+                        } @else if (rx.trxNo) {
+                          <button class="ib btn-sm" type="button" (click)="openReceipt(rx.trxNo, true)">Cetak Struk</button>
+                        }
+                        <button class="ib btn-sm" type="button" (click)="selectPage('Pelayanan Farmasi', 'Telaah Resep')">Proses Farmasi</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(prescriptions).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else if (selectedPage === 'Retur Penjualan') {
+          <div class="panel">
+            <h2>Form Retur Penjualan</h2>
+            <div class="form">
+              <label>Pilih Transaksi Lunas
+                <select [(ngModel)]="returnForm.trxNo">
+                  @for (s of sales; track s.trxNo) {
+                    @if (s.status !== 'Diretur') { <option [value]="s.trxNo">{{ s.trxNo }} - {{ s.buyer }} ({{ s.displayTotal }})</option> }
+                  }
+                </select>
+              </label>
+              <label>Alasan Retur <input [(ngModel)]="returnForm.reason" placeholder="Contoh: Salah dosis / obat tidak jadi" /></label>
+            </div>
+            <div class="inline-form-actions"><button class="btn btn-sm" type="button" [disabled]="submitting" (click)="submitReturn()">Proses Retur &amp; Kembalikan Stok</button></div>
+          </div>
+          <div class="panel">
+            <h2>Riwayat Retur Penjualan</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID Retur</th><th>No. Struk</th><th>Tanggal</th><th>Pembeli</th><th>Alasan</th><th class="num">Refund</th></tr></thead>
+                <tbody>
+                  @for (r of paged(saleReturns); track r.returnId) {
+                    <tr><td><code>{{ r.returnId }}</code></td><td><code>{{ r.trxNo }}</code></td><td>{{ r.date }} {{ r.time }}</td><td>{{ r.buyerName }}</td><td>{{ r.reason }}</td><td class="num"><b>Rp {{ r.refundRp | number:'1.0-0' }}</b></td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(saleReturns).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else if (selectedPage === 'Cek Stok Cepat') {
+          <div class="panel">
+            <h2>Cek Stok &amp; Harga Obat Cepat <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari kode / nama obat..." /></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Kode KFA</th><th>Nama Obat</th><th>Kategori</th><th>Satuan</th><th class="num">Harga Jual</th><th class="num">Stok Tersedia</th><th>Status</th></tr></thead>
+                <tbody>
+                  @for (d of paged(drugs); track d.code) {
+                    <tr>
+                      <td><code>{{ d.code }}</code></td><td><b>{{ d.name }}</b></td><td>{{ d.categoryName }}</td><td>{{ d.unit }}</td>
+                      <td class="num">Rp {{ d.sellPriceRp | number:'1.0-0' }}</td>
+                      <td class="num"><b>{{ d.totalStock ?? 0 }}</b></td>
+                      <td><span class="pill" [ngClass]="(d.totalStock ?? 0) === 0 ? 'bad' : ((d.totalStock ?? 0) <= d.minStock ? 'warn' : 'ok')">{{ (d.totalStock ?? 0) === 0 ? 'Habis' : ((d.totalStock ?? 0) <= d.minStock ? 'Menipis' : 'Tersedia') }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(drugs).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else {
+          <!-- Penjualan Bebas (OTC) -->
+          @if (drawerMode === 'sale') {
+            <app-apotek-sale-form [model]="saleForm" [drugs]="drugs" [submitting]="submitting" (submitted)="submitSale()" (cancelled)="drawerMode = null" />
+          }
+          <div class="panel">
+            <h2>Penjualan Bebas (OTC) &amp; POS <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari transaksi / pembeli..." /><button class="btn btn-sm" type="button" (click)="openSaleForm()">+ Transaksi POS Baru</button></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>No. Struk</th><th>Waktu</th><th>Jenis</th><th>Pembeli</th><th>Item</th><th class="num">Total</th><th>Bayar &amp; Shift</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  @for (s of paged(sales); track s.trxNo) {
+                    <tr>
+                      <td><code>{{ s.trxNo }}</code>@if (s.rxNo) { <div><small>Rx: {{ s.rxNo }}</small></div> }</td>
+                      <td>{{ s.date }} {{ s.time }}</td>
+                      <td><span class="pill info">{{ s.type }}</span></td>
+                      <td><b>{{ s.buyer }}</b></td>
+                      <td class="wrap-cell">{{ s.items }}</td>
+                      <td class="num"><b>{{ s.displayTotal }}</b></td>
+                      <td>{{ s.paymentMethod }}@if (s.paymentReference) { <div><small>Ref: {{ s.paymentReference }}</small></div> }@if (s.shiftName) { <div><small>Shift {{ s.shiftName }}</small></div> }</td>
+                      <td><span class="pill" [ngClass]="s.status === 'Diretur' ? 'bad' : 'ok'">{{ s.status }}</span></td>
+                      <td style="white-space:nowrap">
+                        <button class="ib btn-sm" type="button" (click)="viewSaleDetail(s.trxNo)">Detail</button>
+                        <button class="ib btn-sm" type="button" (click)="openReceipt(s.trxNo, true)">Cetak Ulang Struk</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(sales).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
         }
-        <div class="panel">
-          <h2>{{ selectedGroup }} — {{ selectedPage }} <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari transaksi / pembeli / obat..." /><button class="btn btn-sm" type="button" (click)="drawerMode = 'sale'">+ Transaksi POS</button></h2>
-          <div class="tw">
-            <table>
-              <thead><tr><th>No. Struk</th><th>Jam</th><th>Jenis</th><th>Pembeli</th><th>Item &amp; Signa</th><th class="num">Total</th><th>Apoteker</th><th>Status</th></tr></thead>
-              <tbody>@for (s of paged(sales); track s.trxNo) { <tr><td><code>{{ s.trxNo }}</code></td><td>{{ s.time }}</td><td><span class="pill info">{{ s.type }}</span></td><td><b>{{ s.buyer }}</b></td><td class="wrap-cell">{{ s.items }} ({{ s.signa }})</td><td class="num"><b>{{ s.displayTotal }}</b></td><td>{{ s.pharmacist }}</td><td><span class="pill ok">{{ s.status }}</span></td></tr> }</tbody>
-            </table>
+      }
+
+      <!-- 3. KASIR -->
+      @else if (selectedGroup === 'Kasir') {
+        @if (selectedPage === 'Buka Shift') {
+          <div class="panel">
+            <h2>Buka Shift Kasir
+              <span class="sp"></span>
+              <span class="pill" [ngClass]="activeShift ? 'ok' : 'warn'">
+                {{ activeShift ? ('Shift Aktif: ' + activeShift.shiftType + ' (' + activeShift.shiftId + ')') : 'Belum Ada Shift Aktif' }}
+              </span>
+            </h2>
+            @if (activeShift) {
+              <p class="hint-text">Shift <b>{{ activeShift.shiftType }}</b> oleh <b>{{ activeShift.cashierName }}</b> dibuka sejak <code>{{ activeShift.openedAt }}</code> dengan kas awal <b>Rp {{ activeShift.openingCashRp | number:'1.0-0' }}</b>. Tutup shift terlebih dahulu sebelum membuka shift baru.</p>
+              <div class="inline-form-actions"><button class="btn btn-sm" type="button" (click)="selectPage('Kasir', 'Tutup Kasir')">Ke Halaman Tutup Shift</button></div>
+            } @else {
+              <div class="form">
+                <label>Pilih Shift
+                  <select [(ngModel)]="openShiftForm.shiftType">
+                    @for (sc of shiftConfigs; track sc.shiftType) {
+                      <option [value]="sc.shiftType">{{ sc.shiftType }} ({{ sc.startTime }} - {{ sc.endTime }})</option>
+                    }
+                  </select>
+                </label>
+                <label>Nama Kasir <input [(ngModel)]="openShiftForm.cashierName" /></label>
+                <label>Kas Awal (Rp) <input type="number" min="0" [(ngModel)]="openShiftForm.openingCashRp" /></label>
+                <label>Catatan Pembukaan <input [(ngModel)]="openShiftForm.notes" placeholder="Opsional" /></label>
+              </div>
+              <div class="inline-form-actions"><button class="btn btn-sm" type="button" [disabled]="submitting" (click)="openShiftSubmit()">Buka Shift Kasir</button></div>
+            }
           </div>
-          <app-table-pager [total]="filtered(sales).length" [(page)]="page" [(pageSize)]="pageSize" />
-        </div>
-      } @else if (selectedGroup === 'Stok Obat') {
-        <div class="panel">
-          <h2>{{ selectedPage }} — Stok Batch FEFO <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari KFA / Batch / Rak..." /><button class="btn btn-sm" type="button" (click)="requestCentralStock()">Minta Stok Pusat</button></h2>
-          <div class="tw">
-            <table>
-              <thead><tr><th>Kode KFA</th><th>Nama Obat</th><th>Batch</th><th>Rak</th><th>Expired</th><th class="num">Stok</th><th>Status</th></tr></thead>
-              <tbody>@for (b of paged(batches); track b.batchNo) { <tr><td><code>{{ b.code }}</code></td><td><b>{{ b.name }}</b></td><td><code>{{ b.batchNo }}</code></td><td>{{ b.rack }}</td><td>{{ b.expiredDate }}</td><td class="num"><b>{{ b.qty }}</b></td><td><span class="pill" [ngClass]="b.isNearExpired ? 'warn' : 'ok'">{{ b.isNearExpired ? 'Mendekati Expired' : 'Aman' }}</span></td></tr> }</tbody>
-            </table>
+
+          <div class="panel">
+            <h2>Konfigurasi Jam Shift (Apoteker)</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Shift</th><th>Jam Mulai</th><th>Jam Selesai</th></tr></thead>
+                <tbody>
+                  @for (sc of shiftConfigs; track sc.shiftType) {
+                    <tr>
+                      <td><b>{{ sc.shiftType }}</b></td>
+                      <td><input class="input" type="time" [(ngModel)]="sc.startTime" /></td>
+                      <td><input class="input" type="time" [(ngModel)]="sc.endTime" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="inline-form-actions" style="margin-top:10px"><button class="ib btn-sm" type="button" [disabled]="submitting" (click)="saveShiftConfigs()">Simpan Konfigurasi Jam Shift</button></div>
           </div>
-          <app-table-pager [total]="filtered(batches).length" [(page)]="page" [(pageSize)]="pageSize" />
+
+          <div class="panel">
+            <h2>Riwayat Shift Kasir</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID Shift</th><th>Shift</th><th>Kasir</th><th>Buka / Tutup</th><th class="num">Resep</th><th class="num">Langsung</th><th class="num">Tunai</th><th class="num">Non-Tunai</th><th class="num">Selisih</th><th>Status</th></tr></thead>
+                <tbody>
+                  @for (sh of paged(shifts); track sh.shiftId) {
+                    <tr>
+                      <td><code>{{ sh.shiftId }}</code></td><td>{{ sh.shiftType }}</td><td><b>{{ sh.cashierName }}</b></td>
+                      <td>{{ sh.openedAt }}<br/><small>{{ sh.closedAt || 'Masih aktif' }}</small></td>
+                      <td class="num">Rp {{ sh.prescriptionSalesRp | number:'1.0-0' }} ({{ sh.prescriptionSalesCount }})</td>
+                      <td class="num">Rp {{ sh.directSalesRp | number:'1.0-0' }} ({{ sh.directSalesCount }})</td>
+                      <td class="num">Rp {{ sh.cashSalesRp | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ sh.nonCashSalesRp | number:'1.0-0' }}</td>
+                      <td class="num"><b>Rp {{ sh.differenceRp | number:'1.0-0' }}</b></td>
+                      <td><span class="pill" [ngClass]="sh.status === 'Aktif' ? 'ok' : 'info'">{{ sh.status }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        } @else if (selectedPage === 'Tutup Kasir') {
+          @if (activeShift) {
+            <div class="panel">
+              <h2>Tutup Shift Aktif: {{ activeShift.shiftType }} ({{ activeShift.shiftId }})</h2>
+              <div class="stats" style="margin-bottom:12px">
+                <div class="stat"><span>Kas Awal</span><b>Rp {{ activeShift.openingCashRp | number:'1.0-0' }}</b></div>
+                <div class="stat"><span>Penjualan Resep ({{ activeShift.prescriptionSalesCount }})</span><b>Rp {{ activeShift.prescriptionSalesRp | number:'1.0-0' }}</b></div>
+                <div class="stat"><span>Penjualan Langsung ({{ activeShift.directSalesCount }})</span><b>Rp {{ activeShift.directSalesRp | number:'1.0-0' }}</b></div>
+                <div class="stat"><span>Pembayaran Tunai</span><b>Rp {{ activeShift.cashSalesRp | number:'1.0-0' }}</b></div>
+                <div class="stat"><span>Pembayaran Non-Tunai</span><b>Rp {{ activeShift.nonCashSalesRp | number:'1.0-0' }}</b></div>
+                <div class="stat"><span>Kas Seharusnya</span><b>Rp {{ activeShift.expectedCashRp | number:'1.0-0' }}</b></div>
+              </div>
+              <div class="form">
+                <label>Kasir <input [value]="activeShift.cashierName" disabled /></label>
+                <label>Kas Fisik Aktual di Laci (Rp) <input type="number" min="0" [(ngModel)]="closeShiftForm.actualCashRp" /></label>
+                <label>Selisih Perkiraan <input [value]="'Rp ' + (closeShiftForm.actualCashRp - activeShift.expectedCashRp).toLocaleString('id-ID')" disabled /></label>
+                <label>Catatan Serah Terima <input [(ngModel)]="closeShiftForm.notes" placeholder="Catatan tutup shift" /></label>
+              </div>
+              <div class="inline-form-actions"><button class="btn btn-sm" type="button" [disabled]="submitting" (click)="closeActiveShiftSubmit()">Tutup Shift &amp; Simpan Laporan</button></div>
+            </div>
+          } @else {
+            <div class="panel">
+              <h2>Tutup Kasir</h2>
+              <p class="hint-text">Tidak ada shift kasir yang sedang aktif. Silakan buka shift terlebih dahulu untuk melakukan transaksi dan tutup shift.</p>
+              <div class="inline-form-actions"><button class="btn btn-sm" type="button" (click)="selectPage('Kasir', 'Buka Shift')">Buka Shift Sekarang</button></div>
+            </div>
+          }
+          <div class="panel">
+            <h2>Riwayat Tutup Shift &amp; Kasir</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID Shift</th><th>Waktu Tutup</th><th>Kasir</th><th>Shift</th><th class="num">Resep</th><th class="num">Langsung</th><th class="num">Tunai</th><th class="num">Non-Tunai</th><th class="num">Kas Seharusnya</th><th class="num">Kas Fisik</th><th class="num">Selisih</th></tr></thead>
+                <tbody>
+                  @for (sh of paged(shifts); track sh.shiftId) {
+                    <tr>
+                      <td><code>{{ sh.shiftId }}</code></td><td>{{ sh.closedAt || '-' }}</td><td><b>{{ sh.cashierName }}</b></td><td>{{ sh.shiftType }}</td>
+                      <td class="num">Rp {{ sh.prescriptionSalesRp | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ sh.directSalesRp | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ sh.cashSalesRp | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ sh.nonCashSalesRp | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ sh.expectedCashRp | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ sh.actualCashRp | number:'1.0-0' }}</td>
+                      <td class="num"><b>Rp {{ sh.differenceRp | number:'1.0-0' }}</b></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(shifts).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else {
+          @if (!activeShift) {
+            <div class="panel" style="border-color:var(--warn);background:var(--warnbg);margin-bottom:12px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <span><b>Perhatian:</b> Shift kasir belum dibuka. Transaksi POS tidak dapat diproses sebelum shift dibuka.</span>
+                <button class="btn btn-sm" type="button" (click)="selectPage('Kasir', 'Buka Shift')">Buka Shift</button>
+              </div>
+            </div>
+          }
+          @if (drawerMode === 'sale') {
+            <app-apotek-sale-form [model]="saleForm" [drugs]="drugs" [submitting]="submitting" (submitted)="submitSale()" (cancelled)="drawerMode = null" />
+          }
+          <div class="panel">
+            <h2>Kasir — Daftar Transaksi <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari struk / pembeli..." /><button class="btn btn-sm" type="button" (click)="openSaleForm()">+ Transaksi POS</button></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>No. Struk</th><th>Waktu</th><th>Jenis</th><th>Pembeli</th><th>Metode &amp; Shift</th><th class="num">Total</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  @for (s of paged(sales); track s.trxNo) {
+                    <tr>
+                      <td><code>{{ s.trxNo }}</code>@if (s.rxNo) { <div><small>Rx: {{ s.rxNo }}</small></div> }</td>
+                      <td>{{ s.date }} {{ s.time }}</td><td>{{ s.type }}</td><td><b>{{ s.buyer }}</b></td>
+                      <td>{{ s.paymentMethod }}@if (s.paymentReference) { <div><small>Ref: {{ s.paymentReference }}</small></div> }@if (s.shiftName) { <div><small>Shift {{ s.shiftName }}</small></div> }</td>
+                      <td class="num"><b>{{ s.displayTotal }}</b></td><td><span class="pill" [ngClass]="s.status === 'Diretur' ? 'bad' : 'ok'">{{ s.status }}</span></td>
+                      <td style="white-space:nowrap">
+                        <button class="ib btn-sm" type="button" (click)="viewSaleDetail(s.trxNo)">Detail</button>
+                        <button class="ib btn-sm" type="button" (click)="openReceipt(s.trxNo, true)">Cetak Ulang Struk</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(sales).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        }
+      }
+
+      <!-- 4. PELAYANAN FARMASI -->
+      @else if (selectedGroup === 'Pelayanan Farmasi') {
+        @if (selectedPage === 'Narkotika/Psikotropika') {
+          @if (drawerMode === 'narcotic') {
+            <app-apotek-narcotic-form [model]="narcForm" [drugs]="drugs" [submitting]="submitting" (submitted)="submitNarcotic()" (cancelled)="drawerMode = null" />
+          }
+          <div class="panel">
+            <h2>Register Khusus Narkotika &amp; Psikotropika (SIPNAP) <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari pasien / obat..." /><button class="btn btn-sm" type="button" (click)="drawerMode = 'narcotic'">+ Catat Pengeluaran</button></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Tanggal</th><th>Nama Obat</th><th>Pasien &amp; Alamat</th><th>Dokter</th><th class="num">Keluar</th><th class="num">Sisa Stok Aktual</th><th>Apoteker</th></tr></thead>
+                <tbody>@for (n of paged(narcoticRegisters); track n.regId) { <tr><td><code>{{ n.regId }}</code></td><td>{{ n.date }}</td><td><b>{{ n.drugName }}</b></td><td class="wrap-cell">{{ n.patientName }} — {{ n.patientAddress }}</td><td>{{ n.doctorName }}</td><td class="num">{{ n.qtyOut }}</td><td class="num"><b>{{ n.remainingStock }}</b></td><td>{{ n.pharmacist }}</td></tr> }</tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(narcoticRegisters).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else {
+          <div class="panel">
+            <h2>Pelayanan Farmasi — {{ selectedPage }} <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari resep / pasien..." /></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>No. Resep</th><th>Pasien</th><th>Dokter</th><th>Detail Obat, Dosis &amp; Etiket</th><th>Catatan Telaah</th><th>Status</th><th>Tindakan</th></tr></thead>
+                <tbody>
+                  @for (rx of paged(prescriptions); track rx.rxNo) {
+                    <tr>
+                      <td><code>{{ rx.rxNo }}</code></td><td><b>{{ rx.patientName }}</b></td><td>{{ rx.doctorName }}</td>
+                      <td class="wrap-cell">
+                        @for (it of rx.items; track it.kfaCode + $index) {
+                          <div style="margin-bottom:6px;padding-bottom:4px;border-bottom:1px dashed var(--bd)">
+                            <b>{{ it.drugName }}</b> @if (it.dosage) { <span>({{ it.dosage }})</span> }
+                            · {{ it.qty }} {{ it.unit || 'Tablet' }} · <i>{{ it.frequency || it.signa }}</i>
+                            @if (it.notes) { <div><small>Catatan: {{ it.notes }}</small></div> }
+                            <div style="display:flex;align-items:center;gap:6px;margin-top:2px;flex-wrap:wrap">
+                              <span class="pill" [ngClass]="it.dispenseStatus === 'Diserahkan' ? 'ok' : (it.dispenseStatus === 'Sebagian' ? 'warn' : (it.dispenseStatus === 'Tidak Tersedia' ? 'bad' : 'info'))" style="font-size:11px">
+                                {{ it.dispenseStatus || 'Menunggu' }} ({{ it.dispensedQty ?? 0 }}/{{ it.qty }})
+                              </span>
+                              @if ((rx.status === 'Siap Diserahkan' || rx.status === 'Diserahkan Sebagian') && it.dispenseStatus !== 'Diserahkan') {
+                                <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px">
+                                  <span>Serahkan:</span>
+                                  <input class="input" type="number" min="0" [max]="it.qty - (it.dispensedQty ?? 0)" style="width:58px;padding:2px 6px;font-size:11px" [ngModel]="getDispenseQty(rx, it, $index)" (ngModelChange)="setDispenseQty(rx, it, $index, $event)" />
+                                </label>
+                              }
+                              <button class="ib btn-sm" type="button" style="font-size:11px;padding:2px 6px" (click)="printItemEtiket(rx, it)">
+                                {{ it.etiketPrinted ? 'Etiket Tercetak' : 'Cetak Etiket' }}
+                              </button>
+                            </div>
+                          </div>
+                        }
+                      </td>
+                      <td><input class="input" style="min-width:140px" [(ngModel)]="rx.telaahNotes" placeholder="Catatan telaah..." /></td>
+                      <td><span class="pill" [ngClass]="rx.status === 'Diserahkan' ? 'ok' : (rx.status === 'Diserahkan Sebagian' ? 'warn' : 'info')">{{ rx.status }}</span></td>
+                      <td style="white-space:nowrap">
+                        @if (rx.status === 'Menunggu Telaah') {
+                          <button class="btn btn-sm" type="button" (click)="advancePrescription(rx, 'Dalam Peracikan')">Selesai Telaah &amp; Racik</button>
+                        } @else if (rx.status === 'Dalam Peracikan') {
+                          <button class="btn btn-sm" type="button" (click)="advancePrescription(rx, 'Siap Diserahkan', true)">Cetak Semua Etiket &amp; Siap</button>
+                        } @else if (rx.status === 'Siap Diserahkan' || rx.status === 'Diserahkan Sebagian') {
+                          <button class="btn btn-sm" type="button" (click)="advancePrescription(rx, 'Diserahkan', true)">Serahkan Obat (FEFO / Parsial)</button>
+                        } @else {
+                          <span class="hint-text">Selesai {{ rx.dispensedAt }}</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(prescriptions).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+          @if (etiketPreview) {
+            <div class="panel" style="margin-top:12px;border-color:var(--acc)">
+              <h2 class="no-print">
+                Preview Etiket Obat ({{ etiketPreview.rx.rxNo }})
+                <span class="sp"></span>
+                <button class="btn btn-sm" type="button" (click)="printEtiketSheet()">Cetak Etiket</button>
+                <button class="ib btn-sm" type="button" (click)="etiketPreview = null">Tutup</button>
+              </h2>
+              <div class="receipt-sheet receipt-58 receipt-print-area">
+                <div class="receipt-center"><b>ETIKET OBAT · APOTEK KLINIK GROUP</b></div>
+                <div class="receipt-hr"></div>
+                <div>No. Resep : {{ etiketPreview.rx.rxNo }}</div>
+                <div>Pasien    : {{ etiketPreview.rx.patientName }} ({{ etiketPreview.rx.rmNumber }})</div>
+                <div>Dokter    : {{ etiketPreview.rx.doctorName }}</div>
+                <div class="receipt-hr"></div>
+                <div><b>{{ etiketPreview.item.drugName }}</b> @if (etiketPreview.item.dosage) { ({{ etiketPreview.item.dosage }}) }</div>
+                <div>Jumlah    : {{ etiketPreview.item.qty }} {{ etiketPreview.item.unit || 'Tablet' }}</div>
+                <div>Aturan    : <b>{{ etiketPreview.item.frequency || etiketPreview.item.signa }}</b></div>
+                @if (etiketPreview.item.notes) { <div>Catatan   : {{ etiketPreview.item.notes }}</div> }
+                <div class="receipt-hr"></div>
+                <div class="receipt-center">Semoga Lekas Sembuh</div>
+              </div>
+            </div>
+          }
+        }
+      }
+
+      <!-- 5. STOK OBAT -->
+      @else if (selectedGroup === 'Stok Obat') {
+        @if (selectedPage === 'Master Obat') {
+          <div class="panel">
+            <h2>{{ editingDrug ? 'Edit Master Obat' : 'Tambah Master Obat' }}</h2>
+            <div class="form">
+              <label>Kode KFA <input [(ngModel)]="drugForm.code" [disabled]="editingDrug" placeholder="KFA-93010" /></label>
+              <label>Nama Obat <input [(ngModel)]="drugForm.name" placeholder="Nama lengkap & dosis" /></label>
+              <label>Kategori <select [(ngModel)]="drugForm.categoryId">@for (c of categories; track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
+              <label>Satuan <input [(ngModel)]="drugForm.unit" /></label>
+              <label>Bentuk Sediaan <input [(ngModel)]="drugForm.dosageForm" /></label>
+              <label>Harga Beli (Rp) <input type="number" min="0" [(ngModel)]="drugForm.buyPriceRp" /></label>
+              <label>Harga Jual (Rp) <input type="number" min="0" [(ngModel)]="drugForm.sellPriceRp" /></label>
+              <label>Stok Minimum <input type="number" min="0" [(ngModel)]="drugForm.minStock" /></label>
+              <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" [(ngModel)]="drugForm.isNarcotic" /> Obat Narkotika/Psikotropika</label>
+            </div>
+            <div class="inline-form-actions">
+              @if (editingDrug) { <button class="ib btn-sm" type="button" (click)="resetDrugForm()">Batal</button> }
+              <button class="btn btn-sm" type="button" [disabled]="submitting" (click)="saveDrug()">{{ editingDrug ? 'Simpan Perubahan' : '+ Tambah Obat' }}</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Daftar Master Data Obat <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari obat..." /></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Kode</th><th>Nama Obat</th><th>Kategori</th><th>Satuan</th><th class="num">Beli</th><th class="num">Jual</th><th class="num">Stok</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  @for (d of paged(drugs); track d.code) {
+                    <tr>
+                      <td><code>{{ d.code }}</code></td><td><b>{{ d.name }}</b></td><td>{{ d.categoryName }}</td><td>{{ d.unit }}</td>
+                      <td class="num">Rp {{ d.buyPriceRp | number:'1.0-0' }}</td><td class="num">Rp {{ d.sellPriceRp | number:'1.0-0' }}</td><td class="num"><b>{{ d.totalStock ?? 0 }}</b></td>
+                      <td style="white-space:nowrap">
+                        <button class="ib btn-sm" type="button" (click)="editDrug(d)">Edit</button>
+                        <button class="ib btn-sm" type="button" (click)="deleteDrug(d.code)">Hapus</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(drugs).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else if (selectedPage === 'Kategori Obat') {
+          <div class="panel">
+            <h2>{{ editingCategory ? 'Edit Kategori Obat' : 'Tambah Kategori Obat' }}</h2>
+            <div class="form">
+              <label>Nama Kategori <input [(ngModel)]="catForm.name" placeholder="Contoh: Antihipertensi" /></label>
+              <label>Deskripsi <input [(ngModel)]="catForm.description" placeholder="Keterangan golongan obat" /></label>
+            </div>
+            <div class="inline-form-actions">
+              @if (editingCategory) { <button class="ib btn-sm" type="button" (click)="resetCatForm()">Batal</button> }
+              <button class="btn btn-sm" type="button" [disabled]="submitting" (click)="saveCategory()">{{ editingCategory ? 'Simpan Perubahan' : '+ Tambah Kategori' }}</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Daftar Kategori Obat</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Nama Kategori</th><th>Deskripsi</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  @for (c of paged(categories); track c.id) {
+                    <tr>
+                      <td><code>{{ c.id }}</code></td><td><b>{{ c.name }}</b></td><td>{{ c.description }}</td>
+                      <td><button class="ib btn-sm" type="button" (click)="editCategory(c)">Edit</button> <button class="ib btn-sm" type="button" (click)="deleteCategory(c.id)">Hapus</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(categories).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else if (selectedPage === 'Penerimaan Barang') {
+          <div class="panel">
+            <h2>Penerimaan Barang &amp; Input Batch Baru</h2>
+            <div class="form">
+              <label>Pilih Obat <select [(ngModel)]="receiveForm.kfaCode">@for (d of drugs; track d.code) { <option [value]="d.code">{{ d.code }} - {{ d.name }}</option> }</select></label>
+              <label>Nomor Batch <input [(ngModel)]="receiveForm.batchNo" placeholder="Contoh: AMX-2611A" /></label>
+              <label>Tanggal Expired <input type="date" [(ngModel)]="receiveForm.expiredDate" /></label>
+              <label>Jumlah Masuk <input type="number" min="1" [(ngModel)]="receiveForm.qty" /></label>
+              <label>Lokasi Rak <input [(ngModel)]="receiveForm.rack" /></label>
+              <label>Supplier <input [(ngModel)]="receiveForm.supplierName" /></label>
+            </div>
+            <div class="inline-form-actions"><button class="btn btn-sm" type="button" [disabled]="submitting" (click)="submitReceiveBatch()">Simpan Penerimaan Batch</button></div>
+          </div>
+          <div class="panel">
+            <h2>Daftar Batch Saat Ini (Urut FEFO)</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Kode</th><th>Nama Obat</th><th>Batch</th><th>Expired</th><th class="num">Stok</th><th>Rak</th><th>Supplier</th></tr></thead>
+                <tbody>@for (b of paged(batches); track b.batchNo) { <tr><td><code>{{ b.code }}</code></td><td><b>{{ b.name }}</b></td><td><code>{{ b.batchNo }}</code></td><td>{{ b.expiredDate }}</td><td class="num"><b>{{ b.qty }}</b></td><td>{{ b.rack }}</td><td>{{ b.supplierName }}</td></tr> }</tbody>
+              </table>
+            </div>
+          </div>
+        } @else if (selectedPage === 'Permintaan ke Pusat') {
+          <div class="panel">
+            <h2>Permintaan Stok ke Gudang Pusat (Cloud VPS)</h2>
+            <div class="form">
+              <label>Pilih Obat <select [(ngModel)]="centralReqForm.itemCode">@for (d of drugs; track d.code) { <option [value]="d.code">{{ d.code }} - {{ d.name }} (Stok: {{ d.totalStock ?? 0 }})</option> }</select></label>
+              <label>Jumlah Diminta <input type="number" min="1" [(ngModel)]="centralReqForm.qty" /></label>
+            </div>
+            <div class="inline-form-actions"><button class="btn btn-sm" type="button" (click)="requestCentralStock()">Kirim Permintaan ke Pusat</button></div>
+          </div>
+        } @else if (selectedPage === 'Mutasi & Opname') {
+          <div class="panel">
+            <h2>Form Stok Opname Batch</h2>
+            <div class="form">
+              <label>Pilih Obat <select [(ngModel)]="opnameForm.kfaCode" (ngModelChange)="onOpnameDrugChange()">@for (d of drugs; track d.code) { <option [value]="d.code">{{ d.name }}</option> }</select></label>
+              <label>Batch <select [(ngModel)]="opnameForm.batchNo">@for (b of availableBatchesForOpname; track b.batchNo) { <option [value]="b.batchNo">{{ b.batchNo }} (Sistem: {{ b.qty }})</option> }</select></label>
+              <label>Stok Fisik <input type="number" min="0" [(ngModel)]="opnameForm.physicalStock" /></label>
+              <label>Alasan / Catatan <input [(ngModel)]="opnameForm.reason" placeholder="Contoh: Selisih hitung fisik rak" /></label>
+            </div>
+            <div class="inline-form-actions"><button class="btn btn-sm" type="button" [disabled]="submitting" (click)="submitOpname()">Ajukan Stok Opname</button></div>
+          </div>
+          <div class="panel">
+            <h2>Daftar Stok Opname</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Tanggal</th><th>Obat &amp; Batch</th><th class="num">Sistem</th><th class="num">Fisik</th><th class="num">Selisih</th><th>Status</th><th>Aksi (Apoteker)</th></tr></thead>
+                <tbody>
+                  @for (o of paged(stockOpnames); track o.opnameId) {
+                    <tr>
+                      <td><code>{{ o.opnameId }}</code></td><td>{{ o.date }}</td><td><b>{{ o.drugName }}</b> ({{ o.batchNo }})</td>
+                      <td class="num">{{ o.systemStock }}</td><td class="num">{{ o.physicalStock }}</td><td class="num"><b>{{ o.difference }}</b></td>
+                      <td><span class="pill" [ngClass]="o.status === 'Disetujui' ? 'ok' : (o.status === 'Ditolak' ? 'bad' : 'warn')">{{ o.status }}</span></td>
+                      <td>
+                        @if (o.status === 'Menunggu Persetujuan') {
+                          <button class="btn btn-sm" type="button" (click)="approveOpname(o.opnameId)">Setujui</button>
+                          <button class="ib btn-sm" type="button" (click)="rejectOpname(o.opnameId)">Tolak</button>
+                        } @else { <span class="hint-text">{{ o.approvedBy }}</span> }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Kartu Stok (Mutasi Masuk &amp; Keluar)
+              <span class="sp"></span>
+              <select class="input" [(ngModel)]="movementFilterCode">
+                <option value="">Semua Obat</option>
+                @for (d of drugs; track d.code) { <option [value]="d.code">{{ d.name }}</option> }
+              </select>
+            </h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Waktu</th><th>Obat &amp; Batch</th><th>Jenis Mutasi</th><th>Referensi</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num">Saldo</th><th>Keterangan</th></tr></thead>
+                <tbody>
+                  @for (m of paged(filteredMovements); track m.id) {
+                    <tr>
+                      <td>{{ m.timestamp }}</td><td><b>{{ m.drugName }}</b> (<code>{{ m.batchNo }}</code>)</td><td>{{ m.type }}</td><td><code>{{ m.refNo }}</code></td>
+                      <td class="num">{{ m.qtyIn }}</td><td class="num">{{ m.qtyOut }}</td><td class="num"><b>{{ m.balanceAfter }}</b></td><td class="wrap-cell">{{ m.notes }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(filteredMovements).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        } @else if (selectedPage === 'Obat Rusak/Expired') {
+          <div class="panel">
+            <h2>Catat Pengeluaran Obat Rusak / Expired</h2>
+            <div class="form">
+              <label>Pilih Obat <select [(ngModel)]="damagedForm.kfaCode" (ngModelChange)="onDamagedDrugChange()">@for (d of drugs; track d.code) { <option [value]="d.code">{{ d.name }}</option> }</select></label>
+              <label>Batch <select [(ngModel)]="damagedForm.batchNo">@for (b of availableBatchesForDamaged; track b.batchNo) { <option [value]="b.batchNo">{{ b.batchNo }} (Exp: {{ b.expiredDate }}, Stok: {{ b.qty }})</option> }</select></label>
+              <label>Kondisi <select [(ngModel)]="damagedForm.condition"><option value="Rusak">Rusak</option><option value="Expired">Expired</option></select></label>
+              <label>Qty Dikeluarkan <input type="number" min="1" [(ngModel)]="damagedForm.qty" /></label>
+              <label>Alasan / Berita Acara <input [(ngModel)]="damagedForm.reason" placeholder="Contoh: Kemasan bocor / melewati ED" /></label>
+            </div>
+            <div class="inline-form-actions"><button class="btn btn-sm" type="button" [disabled]="submitting" (click)="submitDamaged()">Catat Pemusnahan / Pengeluaran</button></div>
+          </div>
+          <div class="panel">
+            <h2>Riwayat Obat Rusak &amp; Expired</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Tanggal</th><th>Obat &amp; Batch</th><th>Kondisi</th><th class="num">Qty</th><th>Alasan</th><th>Petugas</th></tr></thead>
+                <tbody>@for (d of paged(damagedExpired); track d.id) { <tr><td><code>{{ d.id }}</code></td><td>{{ d.date }}</td><td><b>{{ d.drugName }}</b> ({{ d.batchNo }})</td><td><span class="pill bad">{{ d.condition }}</span></td><td class="num">{{ d.qty }}</td><td>{{ d.reason }}</td><td>{{ d.actor }}</td></tr> }</tbody>
+              </table>
+            </div>
+          </div>
+        } @else {
+          <!-- Stok per Batch -->
+          <div class="panel">
+            <h2>Stok per Batch (FEFO Otomatis) <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari KFA / Batch / Rak..." /></h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Kode KFA</th><th>Nama Obat</th><th>Batch</th><th>Rak</th><th>Expired</th><th class="num">Stok</th><th>Status</th></tr></thead>
+                <tbody>
+                  @for (b of paged(batches); track b.batchNo) {
+                    <tr>
+                      <td><code>{{ b.code }}</code></td><td><b>{{ b.name }}</b></td><td><code>{{ b.batchNo }}</code></td><td>{{ b.rack }}</td><td>{{ b.expiredDate }}</td>
+                      <td class="num"><b>{{ b.qty }}</b></td>
+                      <td><span class="pill" [ngClass]="b.isExpired ? 'bad' : (b.isNearExpired ? 'warn' : 'ok')">{{ b.isExpired ? 'Expired' : (b.isNearExpired ? 'Mendekati Expired' : 'Aman') }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(batches).length" [(page)]="page" [(pageSize)]="pageSize" />
+          </div>
+        }
+      }
+
+      <!-- 6. INTEGRASI -->
+      @else if (selectedGroup === 'Integrasi') {
+        <div class="panel">
+          <h2>{{ selectedPage }} — Status Bridging &amp; Antrean</h2>
+          <p class="hint-text">Status Koneksi: <b>{{ connText }}</b></p>
+          @if (selectedPage === 'BPJS PRB') {
+            <div class="tw">
+              <table>
+                <thead><tr><th>No. Struk / Resep</th><th>Pasien</th><th>Item Obat</th><th>Status</th></tr></thead>
+                <tbody>
+                  @for (s of sales; track s.trxNo) {
+                    @if (s.type.includes('PRB')) { <tr><td><code>{{ s.trxNo }}</code></td><td><b>{{ s.buyer }}</b></td><td>{{ s.items }}</td><td><span class="pill ok">{{ s.status }}</span></td></tr> }
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Waktu</th><th>Modul</th><th>Ringkasan FHIR Medication</th><th>Status</th></tr></thead>
+                <tbody>@for (s of paged(syncOutbox); track s.id) { <tr><td><code>{{ s.id }}</code></td><td>{{ s.createdAt }}</td><td>{{ s.entityType }}</td><td>{{ s.summary }}</td><td><span class="pill" [ngClass]="s.status === 'Tersinkron' ? 'ok' : 'warn'">{{ s.status }}</span></td></tr> }</tbody>
+              </table>
+            </div>
+          }
         </div>
-      } @else if (selectedGroup === 'Pengaturan Lokal') {
+      }
+
+      <!-- 7. LAPORAN APOTEK -->
+      @else if (selectedGroup === 'Laporan Apotek') {
+        <div class="panel">
+          <h2>Laporan {{ selectedPage }}
+            <span class="sp"></span>
+            <button class="ib btn-sm" type="button" (click)="exportReportCsv()">Ekspor CSV</button>
+          </h2>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px;padding:10px 12px;background:var(--bg2, rgba(0,0,0,0.03));border-radius:8px">
+            @if (selectedPage !== 'Stok') {
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">
+                <span>Dari Tanggal</span>
+                <input class="input" type="date" [(ngModel)]="reportFrom" (change)="loadReport()" />
+              </label>
+              <span style="padding-bottom:8px;font-size:12px;opacity:.7">s/d</span>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">
+                <span>Sampai Tanggal</span>
+                <input class="input" type="date" [(ngModel)]="reportTo" (change)="loadReport()" />
+              </label>
+            } @else {
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">
+                <span>Filter Kondisi Stok</span>
+                <select class="input" [(ngModel)]="reportStockFilter" (ngModelChange)="loadReport()">
+                  <option value="">Semua Stok</option>
+                  <option value="near-expired">Mendekati / Sudah Expired</option>
+                  <option value="low">Stok di Bawah Minimum</option>
+                </select>
+              </label>
+            }
+            @if (selectedPage === 'Laporan Shift & Harian') {
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">
+                <span>Filter Shift</span>
+                <select class="input" [(ngModel)]="reportShift" (ngModelChange)="loadReport()">
+                  <option value="Semua Shift">Semua Shift</option>
+                  <option value="Pagi">Shift Pagi</option>
+                  <option value="Siang">Shift Siang</option>
+                  <option value="Malam">Shift Malam</option>
+                </select>
+              </label>
+            }
+            <button class="btn btn-sm" type="button" (click)="loadReport()">Terapkan Filter</button>
+            <button class="ib btn-sm" type="button" (click)="resetReportFilters()">Reset</button>
+          </div>
+          @if (selectedPage !== 'Stok' && selectedPage !== 'Laporan Shift & Harian') {
+            <p class="hint-text" style="margin-bottom:10px">
+              Periode laporan: <b>{{ reportFrom || 'Semua Awal' }}</b> s/d <b>{{ reportTo || 'Sekarang' }}</b>
+            </p>
+          }
+          @if (selectedPage === 'Laporan Shift & Harian') {
+            <p class="hint-text" style="margin-bottom:10px">
+              Periode: <b>{{ reportFrom || 'Awal' }}</b> s/d <b>{{ reportTo || 'Sekarang' }}</b> · Shift: <b>{{ reportData?.['shiftFilter'] || reportShift }}</b>
+            </p>
+            <div class="stats" style="margin-bottom:12px">
+              <div class="stat"><span>Total Shift</span><b>{{ reportData?.['totalShifts'] ?? 0 }}</b></div>
+              <div class="stat"><span>Total Transaksi</span><b>{{ reportData?.['totalTransactions'] ?? 0 }}</b></div>
+              <div class="stat"><span>Total Pendapatan Shift</span><b>Rp {{ num(reportData?.['totalRevenueRp']) | number:'1.0-0' }}</b></div>
+              <div class="stat"><span>Penjualan Resep</span><b>Rp {{ num(reportData?.['totalPrescriptionRp']) | number:'1.0-0' }}</b></div>
+              <div class="stat"><span>Penjualan Langsung</span><b>Rp {{ num(reportData?.['totalDirectRp']) | number:'1.0-0' }}</b></div>
+            </div>
+            @if (reportByShiftRows.length > 0) {
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+                @for (bs of reportByShiftRows; track bs['shiftType']) {
+                  <span class="pill info">Shift {{ bs['shiftType'] }}: {{ bs['transactionCount'] }} trx · Rp {{ num(bs['revenueRp']) | number:'1.0-0' }}</span>
+                }
+              </div>
+            }
+            <h3 style="margin:8px 0">Rekap Penjualan per Shift</h3>
+            <div class="tw" style="margin-bottom:16px">
+              <table>
+                <thead><tr><th>ID Shift</th><th>Shift</th><th>Kasir</th><th>Waktu</th><th class="num">Jml Trx</th><th class="num">Resep</th><th class="num">Langsung</th><th class="num">Tunai</th><th class="num">Non-Tunai</th><th class="num">Total</th><th class="num">Selisih</th></tr></thead>
+                <tbody>
+                  @for (r of reportRows; track r['shiftId']) {
+                    <tr>
+                      <td><code>{{ r['shiftId'] }}</code></td><td>{{ r['shiftType'] }}</td><td><b>{{ r['cashierName'] }}</b></td><td>{{ r['openedAt'] }}</td>
+                      <td class="num">{{ r['totalSalesCount'] }}</td>
+                      <td class="num">Rp {{ num(r['prescriptionSalesRp']) | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ num(r['directSalesRp']) | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ num(r['cashSalesRp']) | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ num(r['nonCashSalesRp']) | number:'1.0-0' }}</td>
+                      <td class="num"><b>Rp {{ num(r['totalRevenueRp']) | number:'1.0-0' }}</b></td>
+                      <td class="num">Rp {{ num(r['differenceRp']) | number:'1.0-0' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <h3 style="margin:8px 0">Laporan Penjualan Harian</h3>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Tanggal</th><th class="num">Trx</th><th class="num">Resep</th><th class="num">Langsung</th><th class="num">Tunai</th><th class="num">Non-Tunai</th><th class="num">Total Omzet</th></tr></thead>
+                <tbody>
+                  @for (d of dailyReportRows; track d['date']) {
+                    <tr>
+                      <td><b>{{ d['date'] }}</b></td><td class="num">{{ d['totalTransactions'] }}</td>
+                      <td class="num">Rp {{ num(d['prescriptionRp']) | number:'1.0-0' }} ({{ d['prescriptionCount'] }})</td>
+                      <td class="num">Rp {{ num(d['directRp']) | number:'1.0-0' }} ({{ d['directCount'] }})</td>
+                      <td class="num">Rp {{ num(d['cashRp']) | number:'1.0-0' }}</td>
+                      <td class="num">Rp {{ num(d['nonCashRp']) | number:'1.0-0' }}</td>
+                      <td class="num"><b>Rp {{ num(d['totalRevenueRp']) | number:'1.0-0' }}</b></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (selectedPage === 'Obat Terlaris') {
+            <div class="tw">
+              <table>
+                <thead><tr><th>Kode KFA</th><th>Nama Obat</th><th class="num">Total Qty Terjual</th><th class="num">Total Pendapatan</th></tr></thead>
+                <tbody>
+                  @for (t of topDrugsData; track t.kfaCode) {
+                    <tr><td><code>{{ t.kfaCode }}</code></td><td><b>{{ t.drugName }}</b></td><td class="num"><b>{{ t.totalQty }}</b></td><td class="num">Rp {{ t.totalRevenueRp | number:'1.0-0' }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (selectedPage === 'Laba') {
+            <div class="stats" style="margin-bottom:12px">
+              <div class="stat"><span>Total Pendapatan</span><b>Rp {{ num(reportData?.['totalRevenueRp']) | number:'1.0-0' }}</b></div>
+              <div class="stat"><span>Total HPP</span><b>Rp {{ num(reportData?.['totalCogsRp']) | number:'1.0-0' }}</b></div>
+              <div class="stat"><span>Laba Kotor</span><b>Rp {{ num(reportData?.['grossProfitRp']) | number:'1.0-0' }}</b></div>
+            </div>
+            <div class="tw">
+              <table>
+                <thead><tr><th>No. Struk</th><th>Tanggal</th><th>Pembeli</th><th class="num">Pendapatan</th><th class="num">HPP</th><th class="num">Laba Kotor</th></tr></thead>
+                <tbody>
+                  @for (r of reportRows; track r['trxNo']) {
+                    <tr><td><code>{{ r['trxNo'] }}</code></td><td>{{ r['date'] }}</td><td>{{ r['buyer'] }}</td><td class="num">Rp {{ num(r['revenueRp']) | number:'1.0-0' }}</td><td class="num">Rp {{ num(r['cogsRp']) | number:'1.0-0' }}</td><td class="num"><b>Rp {{ num(r['profitRp']) | number:'1.0-0' }}</b></td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (selectedPage === 'Stok') {
+            <div class="stats" style="margin-bottom:12px">
+              <div class="stat"><span>Total Batch</span><b>{{ reportData?.['totalBatches'] ?? 0 }}</b></div>
+              <div class="stat"><span>Total Unit Stok</span><b>{{ reportData?.['totalUnits'] ?? 0 }}</b></div>
+              <div class="stat"><span>Nilai Aset Stok</span><b>Rp {{ num(reportData?.['stockValueRp']) | number:'1.0-0' }}</b></div>
+            </div>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Kode</th><th>Nama Obat</th><th>Batch</th><th>Expired</th><th class="num">Stok</th><th class="num">Harga Beli</th></tr></thead>
+                <tbody>@for (b of reportRows; track b['batchNo']) { <tr><td><code>{{ b['code'] }}</code></td><td><b>{{ b['name'] }}</b></td><td>{{ b['batchNo'] }}</td><td>{{ b['expiredDate'] }}</td><td class="num">{{ b['qty'] }}</td><td class="num">Rp {{ num(b['buyPriceRp']) | number:'1.0-0' }}</td></tr> }</tbody>
+              </table>
+            </div>
+          } @else if (selectedPage === 'Narkotika/Psikotropika') {
+            <div class="stats" style="margin-bottom:12px">
+              <div class="stat"><span>Total Catatan SIPNAP</span><b>{{ reportData?.['totalRecords'] ?? 0 }}</b></div>
+              <div class="stat"><span>Total Qty Keluar</span><b>{{ reportData?.['totalQtyOut'] ?? 0 }}</b></div>
+            </div>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Tanggal</th><th>Obat</th><th>Pasien</th><th>Dokter</th><th class="num">Keluar</th><th class="num">Sisa</th></tr></thead>
+                <tbody>@for (n of reportRows; track n['regId']) { <tr><td><code>{{ n['regId'] }}</code></td><td>{{ n['date'] }}</td><td><b>{{ n['drugName'] }}</b></td><td>{{ n['patientName'] }}</td><td>{{ n['doctorName'] }}</td><td class="num">{{ n['qtyOut'] }}</td><td class="num">{{ n['remainingStock'] }}</td></tr> }</tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="stats" style="margin-bottom:12px">
+              <div class="stat"><span>Transaksi Valid</span><b>{{ reportData?.['totalTransactions'] ?? 0 }}</b></div>
+              <div class="stat"><span>Total Omzet</span><b>Rp {{ num(reportData?.['totalRevenueRp']) | number:'1.0-0' }}</b></div>
+              <div class="stat"><span>Transaksi Diretur</span><b>{{ reportData?.['returnedCount'] ?? 0 }}</b></div>
+            </div>
+            <div class="tw">
+              <table>
+                <thead><tr><th>No. Struk</th><th>Tanggal</th><th>Jenis</th><th>Pembeli</th><th class="num">Total</th><th>Status</th></tr></thead>
+                <tbody>@for (s of reportRows; track s['trxNo']) { <tr><td><code>{{ s['trxNo'] }}</code></td><td>{{ s['date'] }} {{ s['time'] }}</td><td>{{ s['type'] }}</td><td><b>{{ s['buyer'] }}</b></td><td class="num"><b>{{ s['displayTotal'] }}</b></td><td>{{ s['status'] }}</td></tr> }</tbody>
+              </table>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- 8. SINKRONISASI -->
+      @else if (selectedGroup === 'Sinkronisasi') {
+        <div class="panel">
+          <h2>{{ selectedPage }}
+            <span class="sp"></span>
+            <button class="ib btn-sm" type="button" (click)="checkCloudConnection()">Cek Koneksi Cloud</button>
+            <button class="ib btn-sm" type="button" (click)="pullFromCloud(true)">Pull Master</button>
+            <button class="ib btn-sm" type="button" (click)="pushReportNow()">Kirim Laporan</button>
+            <button class="btn btn-sm" type="button" (click)="syncNow()">Sinkronisasi Sekarang ({{ pendingOutbox.length }})</button>
+          </h2>
+
+          <div class="stats" style="margin-bottom:12px">
+            <div class="stat">
+              <span>Status Koneksi Cloud</span>
+              <b>{{ syncStatus?.cloudReachable ? 'Terjangkau' : 'Tidak Terjangkau' }}</b>
+            </div>
+            <div class="stat">
+              <span>Mode Koneksi</span>
+              <b>{{ syncStatus?.simulatedOffline ? 'Simulasi Offline' : (isOnline ? 'Online' : 'Offline') }}</b>
+            </div>
+            <div class="stat">
+              <span>Antrean Menunggu</span>
+              <b>{{ waitingOutboxCount }}</b>
+            </div>
+            <div class="stat">
+              <span>Gagal (Perlu Retry)</span>
+              <b>{{ failedOutboxCount }}</b>
+            </div>
+            <div class="stat">
+              <span>Tersinkron (Terverifikasi)</span>
+              <b>{{ verifiedSyncedCount }}</b>
+            </div>
+            <div class="stat">
+              <span>Sinkron Terakhir</span>
+              <b>{{ syncStatus?.lastSyncAt || '-' }}</b>
+            </div>
+          </div>
+
+          @if (syncingEntity) {
+            <div class="pill info" style="margin-bottom:10px;display:inline-block">Sedang mengirim: <b>{{ syncingEntity }}</b>...</div>
+          }
+          @if (syncStatus?.lastSyncError || syncStatus?.lastConnectionError) {
+            <div class="panel" style="border-color:var(--bad);background:var(--badbg);margin-bottom:10px;padding:10px 14px">
+              <b style="color:var(--bad)">Pesan Kesalahan Sinkronisasi:</b>
+              <span>{{ syncStatus?.lastSyncError || syncStatus?.lastConnectionError }}</span>
+            </div>
+          }
+          @if (legacyUnverifiedCount > 0) {
+            <p class="hint-text" style="margin-bottom:10px">Catatan: Terdapat {{ legacyUnverifiedCount }} antrean data lama yang dipertahankan tanpa dikirim ulang otomatis.</p>
+          }
+
+          @if (selectedPage === 'Log Sinkronisasi') {
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>Waktu</th><th>Arah</th><th>Modul</th><th>Ringkasan</th><th>Pesan Error</th><th>Status</th></tr></thead>
+                <tbody>
+                  @for (l of paged(syncLogs); track l.id) {
+                    <tr>
+                      <td><code>{{ l.id }}</code></td><td>{{ l.timestamp }}</td><td>{{ l.direction }}</td><td>{{ l.entityType }}</td>
+                      <td class="wrap-cell">{{ l.summary }}</td>
+                      <td class="wrap-cell">{{ l.errorMessage || '-' }}</td>
+                      <td><span class="pill" [ngClass]="l.status === 'Gagal' ? 'bad' : (l.status === 'Sebagian' ? 'warn' : 'ok')">{{ l.status }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(syncLogs).length" [(page)]="page" [(pageSize)]="pageSize" />
+          } @else {
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID &amp; Idempotency</th><th>Waktu</th><th>Jenis Data</th><th>Ringkasan</th><th>Percobaan &amp; Error</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  @for (s of paged(syncOutbox); track s.id) {
+                    <tr>
+                      <td><code>{{ s.id }}</code>@if (s.idempotencyKey) { <div><small>{{ s.idempotencyKey }}</small></div> }</td>
+                      <td>{{ s.createdAt }}</td>
+                      <td>{{ s.entityType }}@if (s.action) { <div><small>{{ s.action }}</small></div> }</td>
+                      <td class="wrap-cell">{{ s.summary }}</td>
+                      <td class="wrap-cell">
+                        @if ((s.retryCount || 0) > 0) { <div>Percobaan: {{ s.retryCount }}x</div> }
+                        @if (s.lastError) { <div style="color:var(--bad)"><small>{{ s.lastError }}</small></div> }
+                        @if (s.syncedAt) { <div><small>Terkonfirmasi: {{ s.syncedAt }}</small></div> }
+                      </td>
+                      <td>
+                        <span class="pill" [ngClass]="s.status === 'Tersinkron' ? (s.isLegacyUnverified ? 'info' : 'ok') : (s.status === 'Gagal' ? 'bad' : 'warn')">
+                          {{ s.isLegacyUnverified ? 'Tersinkron (Data Lama)' : s.status }}
+                        </span>
+                      </td>
+                      <td>
+                        @if (s.status === 'Gagal' || (!s.isLegacyUnverified && s.status === 'Menunggu')) {
+                          <button class="btn btn-sm" type="button" (click)="retryOutbox(s.id)">Coba Lagi</button>
+                        } @else {
+                          <span class="hint-text">-</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-table-pager [total]="filtered(syncOutbox).length" [(page)]="page" [(pageSize)]="pageSize" />
+          }
+        </div>
+      }
+
+      <!-- 9. PENGGUNA OUTLET -->
+      @else if (selectedGroup === 'Pengguna Outlet') {
+        @if (selectedPage === 'Permintaan Perubahan Akses') {
+          <div class="panel">
+            <h2>Ajukan Perubahan Hak Akses</h2>
+            <div class="form">
+              <label>Nama User <input [(ngModel)]="accessReqForm.userName" /></label>
+              <label>Role Saat Ini <input [(ngModel)]="accessReqForm.currentRole" /></label>
+              <label>Role Diminta <select [(ngModel)]="accessReqForm.requestedRole">@for (r of availableRoles; track r) { <option [value]="r">{{ r }}</option> }</select></label>
+              <label>Alasan <input [(ngModel)]="accessReqForm.reason" /></label>
+            </div>
+            <div class="inline-form-actions"><button class="btn btn-sm" type="button" (click)="submitAccessRequest()">Kirim Permintaan</button></div>
+          </div>
+          <div class="panel">
+            <h2>Daftar Permintaan Perubahan Akses</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>ID</th><th>User</th><th>Dari Role</th><th>Ke Role</th><th>Alasan</th><th>Status</th></tr></thead>
+                <tbody>@for (a of accessRequests; track a.id) { <tr><td><code>{{ a.id }}</code></td><td><b>{{ a.userName }}</b></td><td>{{ a.currentRole }}</td><td>{{ a.requestedRole }}</td><td>{{ a.reason }}</td><td><span class="pill warn">{{ a.status }}</span></td></tr> }</tbody>
+              </table>
+            </div>
+          </div>
+        } @else {
+          <div class="panel">
+            <h2>Tambah Pengguna Outlet</h2>
+            <div class="form">
+              <label>Nama Lengkap <input [(ngModel)]="userForm.name" /></label>
+              <label>Username <input [(ngModel)]="userForm.username" /></label>
+              <label>Role <select [(ngModel)]="userForm.role">@for (r of availableRoles; track r) { <option [value]="r">{{ r }}</option> }</select></label>
+              <label>No. STR/SIPA <input [(ngModel)]="userForm.strSip" /></label>
+            </div>
+            <div class="inline-form-actions"><button class="btn btn-sm" type="button" [disabled]="submitting" (click)="submitUser()">+ Tambah User</button></div>
+          </div>
+          <div class="panel">
+            <h2>Daftar User Outlet</h2>
+            <div class="tw">
+              <table>
+                <thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  @for (u of paged(users); track u.name) {
+                    <tr>
+                      <td><b>{{ u.name }}</b></td><td>{{ u.username }}</td><td>{{ u.role }}</td>
+                      <td><span class="pill" [ngClass]="u.status === 'Aktif' ? 'ok' : 'bad'">{{ u.status }}</span></td>
+                      <td><button class="ib btn-sm" type="button" (click)="toggleUserStatus(u)">{{ u.status === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan' }}</button> <button class="ib btn-sm" type="button" (click)="deleteUser(u.name)">Hapus</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      }
+
+      <!-- 10. PENGATURAN LOKAL -->
+      @else {
         <div class="panel">
           <h2>Pengaturan Lokal Apotek — {{ selectedPage }}</h2>
-          <div class="form">
-            <label>Kode Aktivasi Lisensi <input [(ngModel)]="licenseForm.activationCode" /></label>
-            <label>Status Lisensi <input [value]="licenseForm.status" disabled /></label>
-          </div>
-          <div class="row"><span class="hint-text">Master Cloud v{{ masterVersion }}</span><button class="btn" type="button" (click)="verifyLicense()">Verifikasi Lisensi ke Cloud VPS</button></div>
+          @if (selectedPage === 'Backup Lokal') {
+            <p class="hint-text">Unduh seluruh data <code>Data/local_state.json</code> sebagai cadangan lokal.</p>
+            <button class="btn btn-sm" type="button" (click)="downloadBackupJson()">Unduh Backup JSON</button>
+          } @else {
+            <div class="form">
+              <label>Kode Aktivasi Lisensi <input [(ngModel)]="licenseForm.activationCode" /></label>
+              <label>Status Lisensi <input [value]="licenseForm.status" disabled /></label>
+            </div>
+            <div class="row"><span class="hint-text">Master Cloud v{{ masterVersion }}</span><button class="btn" type="button" (click)="verifyLicense()">Verifikasi Lisensi ke Cloud VPS</button></div>
+          }
         </div>
-      } @else {
-        <div class="panel">
-          <h2>{{ selectedGroup }} — {{ selectedPage }} <span class="sp"></span><input class="input" [(ngModel)]="tableSearch" (ngModelChange)="page = 1" placeholder="Cari data..." /></h2>
+      }
+
+      <!-- MODAL / PANEL DETAIL ITEM TRANSAKSI -->
+      @if (selectedSaleDetail) {
+        <div class="panel" style="margin-top:14px;border-color:var(--acc)">
+          <h2>Detail Item Transaksi: {{ selectedSaleDetail.trxNo }} <span class="sp"></span><button class="ib btn-sm" type="button" (click)="selectedSaleDetail = null">Tutup</button></h2>
+          <p class="hint-text">Pembeli: <b>{{ selectedSaleDetail.buyer }}</b> · Metode: <b>{{ selectedSaleDetail.paymentMethod }}</b> · Total: <b>{{ selectedSaleDetail.displayTotal }}</b> · Bayar: <b>Rp {{ selectedSaleDetail.paidRp | number:'1.0-0' }}</b> · Kembalian: <b>Rp {{ selectedSaleDetail.changeRp | number:'1.0-0' }}</b></p>
           <div class="tw">
             <table>
-              <thead><tr><th>Nama</th><th>Role</th><th>Outlet</th><th>Status</th><th>Sinkron</th></tr></thead>
-              <tbody>@for (u of paged(users); track u.name) { <tr><td><b>{{ u.name }}</b></td><td>{{ u.role }}</td><td>{{ u.outlet }}</td><td><span class="pill ok">{{ u.status }}</span></td><td><span class="pill info">{{ u.syncStatus }}</span></td></tr> }</tbody>
+              <thead><tr><th>Kode</th><th>Nama Obat</th><th>Batch</th><th class="num">Qty</th><th class="num">Harga Satuan</th><th class="num">Subtotal</th><th>Signa</th></tr></thead>
+              <tbody>
+                @for (d of selectedSaleDetail.itemsDetail; track d.batchNo + d.kfaCode) {
+                  <tr><td><code>{{ d.kfaCode }}</code></td><td><b>{{ d.drugName }}</b></td><td><code>{{ d.batchNo }}</code></td><td class="num">{{ d.qty }}</td><td class="num">Rp {{ d.unitPriceRp | number:'1.0-0' }}</td><td class="num"><b>Rp {{ d.subtotalRp | number:'1.0-0' }}</b></td><td>{{ d.signa }}</td></tr>
+                }
+              </tbody>
             </table>
           </div>
-          <app-table-pager [total]="filtered(users).length" [(page)]="page" [(pageSize)]="pageSize" />
+        </div>
+      }
+      <!-- PANEL CETAK STRUK THERMAL (58mm & 80mm) -->
+      @if (receiptSale) {
+        <div class="panel" style="margin-top:14px;border-color:var(--ok)">
+          <h2 class="no-print">
+            Struk Pembayaran Thermal ({{ receiptSale.trxNo }})
+            <span class="sp"></span>
+            <button class="ib btn-sm" [class.on]="receiptSize === '58mm'" type="button" (click)="receiptSize = '58mm'">58 mm</button>
+            <button class="ib btn-sm" [class.on]="receiptSize === '80mm'" type="button" (click)="receiptSize = '80mm'">80 mm</button>
+            <button class="btn btn-sm" type="button" (click)="printThermalReceipt()">Cetak Struk</button>
+            <button class="ib btn-sm" type="button" (click)="receiptSale = null">Tutup</button>
+          </h2>
+          <div class="receipt-sheet receipt-print-area" [class.receipt-58]="receiptSize === '58mm'" [class.receipt-80]="receiptSize === '80mm'">
+            <div class="receipt-center">
+              <b>APOTEK KLINIK GROUP</b><br/>
+              <span>Struk Pembayaran Resmi</span>
+              @if (isReprint) { <div><b>[CETAK ULANG]</b></div> }
+            </div>
+            <div class="receipt-hr"></div>
+            <div>No. Trx : {{ receiptSale.trxNo }}</div>
+            <div>Tanggal : {{ receiptSale.date }} {{ receiptSale.time }}</div>
+            <div>Jenis   : {{ receiptSale.type }}</div>
+            @if (receiptSale.rxNo) { <div>No. Rx  : {{ receiptSale.rxNo }}</div> }
+            <div>Pasien  : {{ receiptSale.buyer }}</div>
+            <div>Kasir   : {{ receiptSale.pharmacist }}</div>
+            <div>Shift   : {{ receiptSale.shiftName || '-' }} ({{ receiptSale.shiftId || '-' }})</div>
+            <div class="receipt-hr"></div>
+            @for (d of receiptSale.itemsDetail; track d.batchNo + d.kfaCode) {
+              <div>{{ d.drugName }}</div>
+              <div class="receipt-row">
+                <span>{{ d.qty }} x Rp {{ d.unitPriceRp | number:'1.0-0' }}</span>
+                <span>Rp {{ d.subtotalRp | number:'1.0-0' }}</span>
+              </div>
+            }
+            <div class="receipt-hr"></div>
+            @if (receiptSale.discountRp > 0) {
+              <div class="receipt-row"><span>Diskon</span><span>-Rp {{ receiptSale.discountRp | number:'1.0-0' }}</span></div>
+            }
+            <div class="receipt-row"><b>TOTAL</b><b>Rp {{ receiptSale.totalRp | number:'1.0-0' }}</b></div>
+            <div class="receipt-row"><span>Metode</span><span>{{ receiptSale.paymentMethod }}</span></div>
+            @if (receiptSale.paymentReference) {
+              <div class="receipt-row"><span>Ref Bayar</span><span>{{ receiptSale.paymentReference }}</span></div>
+            }
+            <div class="receipt-row"><span>Dibayar</span><span>Rp {{ receiptSale.paidRp | number:'1.0-0' }}</span></div>
+            <div class="receipt-row"><span>Kembalian</span><span>Rp {{ receiptSale.changeRp | number:'1.0-0' }}</span></div>
+            <div class="receipt-hr"></div>
+            <div class="receipt-center">Terima kasih · Semoga lekas sembuh</div>
+          </div>
         </div>
       }
     </div>
